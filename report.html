@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>药房发药节奏心电图检测报告</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #333;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+      color: white;
+      padding: 30px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 20px rgba(30, 60, 114, 0.3);
+    }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .header .subtitle {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .report-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 13px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1e3c72;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e4e8ec;
+    }
+
+    .department-selector {
+      margin-bottom: 20px;
+    }
+
+    .department-selector label {
+      font-weight: 500;
+      margin-right: 12px;
+      color: #555;
+    }
+
+    .department-selector select {
+      padding: 10px 16px;
+      border: 2px solid #e4e8ec;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #333;
+      background: white;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .department-selector select:hover,
+    .department-selector select:focus {
+      border-color: #2a5298;
+      outline: none;
+    }
+
+    .chart-container {
+      margin: 20px 0;
+    }
+
+    .alert-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .alert-item {
+      display: flex;
+      align-items: flex-start;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #f8f9fa;
+      border-left: 4px solid;
+    }
+
+    .alert-item.sudden_spike {
+      border-left-color: #dc3545;
+      background: #fff5f5;
+    }
+
+    .alert-item.gradual_drift {
+      border-left-color: #ffc107;
+      background: #fffcf5;
+    }
+
+    .alert-item.recovery {
+      border-left-color: #28a745;
+      background: #f5fff5;
+    }
+
+    .alert-time {
+      font-weight: 600;
+      color: #333;
+      min-width: 160px;
+    }
+
+    .alert-type {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-right: 8px;
+    }
+
+    .alert-type.sudden_spike {
+      background: #dc3545;
+      color: white;
+    }
+
+    .alert-type.gradual_drift {
+      background: #ffc107;
+      color: #333;
+    }
+
+    .alert-type.recovery {
+      background: #28a745;
+      color: white;
+    }
+
+    .alert-desc {
+      color: #666;
+      font-size: 13px;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .data-table th {
+      background: #f5f7fa;
+      padding: 12px;
+      text-align: left;
+      font-weight: 600;
+      color: #1e3c72;
+      border-bottom: 2px solid #e4e8ec;
+      position: sticky;
+      top: 0;
+    }
+
+    .data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .data-table tr:hover {
+      background: #f8f9fa;
+    }
+
+    .data-table .order-stat {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .data-table .order-stat.STAT {
+      background: #dc3545;
+      color: white;
+    }
+
+    .data-table .order-stat.ROUTINE {
+      background: #28a745;
+      color: white;
+    }
+
+    .table-wrapper {
+      max-height: 400px;
+      overflow-y: auto;
+      border-radius: 8px;
+      border: 1px solid #e4e8ec;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 20px;
+      color: #888;
+      font-size: 12px;
+    }
+
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 22px;
+      }
+
+      .report-meta {
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .card {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🏥 药房发药节奏心电图检测报告</h1>
+      <p class="subtitle">Pharmacy Dispensing Rhythm ECG Detector</p>
+      <div class="report-meta">
+        <span>生成时间: 2026/03/30 02:23</span>
+        <span>数据来源: 发药时间戳CSV</span>
+      </div>
+    </div>
+
+    
+<div class="summary-cards" style="display: flex; flex-wrap: wrap; gap: 16px; margin: 20px 0; justify-content: center;">
+  <div class="card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; min-width: 160px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div style="font-size: 32px; font-weight: bold;">62</div>
+    <div style="font-size: 12px; opacity: 0.9;">总发药量 (次)</div>
+  </div>
+  <div class="card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 20px; border-radius: 12px; min-width: 160px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div style="font-size: 32px; font-weight: bold;">29.0%</div>
+    <div style="font-size: 12px; opacity: 0.9;">STAT 比例</div>
+  </div>
+  <div class="card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 20px; border-radius: 12px; min-width: 160px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div style="font-size: 32px; font-weight: bold;">1</div>
+    <div style="font-size: 12px; opacity: 0.9;">分析科室数</div>
+  </div>
+  <div class="card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; padding: 20px; border-radius: 12px; min-width: 160px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div style="font-size: 32px; font-weight: bold;">13</div>
+    <div style="font-size: 12px; opacity: 0.9;">检测到变点数</div>
+  </div>
+  <div class="card" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; padding: 20px; border-radius: 12px; min-width: 160px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div style="font-size: 32px; font-weight: bold;">1</div>
+    <div style="font-size: 12px; opacity: 0.9;">异常班次数</div>
+  </div>
+  <div class="card" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); color: #333; padding: 20px; border-radius: 12px; min-width: 200px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+    <div style="font-size: 14px; font-weight: bold;">2026/03/23 ~ 2026/04/04</div>
+    <div style="font-size: 12px; opacity: 0.8;">数据时间范围</div>
+  </div>
+</div>
+
+    <div class="card">
+      <h2 class="card-title">📊 24小时发药热力图</h2>
+      <div class="department-selector">
+        <label for="dept-select">筛选科室:</label>
+        <select id="dept-select" onchange="filterByDepartment(this.value)">
+          <option value="">全部科室</option>
+          <option value="内科药房" selected>内科药房</option>
+        </select>
+      </div>
+      <div class="chart-container">
+        <!-- ECharts 热力图容器 -->
+<div id="heatmap-container" style="width: 100%; height: 400px; margin: 20px 0;"></div>
+
+<!-- ECharts 库 -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+<!-- 热力图渲染脚本 -->
+<script>
+(function() {
+  var chart = echarts.init(document.getElementById('heatmap-container'));
+
+  var option = {"tooltip":{"position":"top"},"grid":{"left":"120","right":"80","top":"60","bottom":"60"},"xAxis":{"type":"category","data":["00:00","01:00","02:00","03:00","04:00","05:00","06:00","07:00","08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"],"splitArea":{"show":true},"axisLabel":{"interval":0,"rotate":0,"fontSize":10},"name":"小时","nameLocation":"middle","nameGap":30},"yAxis":{"type":"category","data":["内科药房"],"splitArea":{"show":true},"axisLabel":{"fontSize":11},"name":"科室","nameLocation":"middle","nameGap":80},"visualMap":{"min":0,"max":21,"calculable":true,"orient":"horizontal","left":"center","bottom":"0","inRange":{"color":["#313695","#4575b4","#74add1","#abd9e9","#e0f3f8","#fee090","#fdae61","#f46d43","#d73027","#a50026"]},"textStyle":{"color":"#333"}},"dataZoom":[{"type":"slider","show":true,"xAxisIndex":0,"start":0,"end":100,"bottom":"50"},{"type":"inside","xAxisIndex":0,"start":0,"end":100}],"series":[{"name":"发药量","type":"heatmap","data":[{"value":[0,0,0]},{"value":[1,0,0]},{"value":[2,0,1]},{"value":[3,0,0]},{"value":[4,0,0]},{"value":[5,0,1]},{"value":[6,0,0]},{"value":[7,0,0]},{"value":[8,0,21]},{"value":[9,0,6]},{"value":[10,0,9]},{"value":[11,0,1]},{"value":[12,0,2]},{"value":[13,0,0]},{"value":[14,0,6]},{"value":[15,0,1]},{"value":[16,0,7]},{"value":[17,0,0]},{"value":[18,0,1]},{"value":[19,0,0]},{"value":[20,0,0]},{"value":[21,0,0]},{"value":[22,0,6]},{"value":[23,0,0]}],"label":{"show":true,"fontSize":9},"emphasis":{"itemStyle":{"shadowBlur":10,"shadowColor":"rgba(0, 0, 0, 0.5)"}},"itemStyle":{"borderColor":"#fff","borderWidth":1}}],"title":{"text":"24小时发药热力图","left":"center","top":10,"textStyle":{"fontSize":16,"fontWeight":"normal","color":"#333"}}};
+
+  chart.setOption(option);
+
+  // 响应窗口大小变化
+  window.addEventListener('resize', function() {
+    chart.resize();
+  });
+})();
+</script>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">🎯 科室节奏指纹雷达图</h2>
+      <div class="chart-container">
+        <!-- ECharts 雷达图容器 -->
+<div id="radar-container" style="width: 100%; height: 500px; margin: 20px 0;"></div>
+
+<!-- ECharts 库 -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+<!-- 雷达图渲染脚本 -->
+<script>
+(function() {
+  var chart = echarts.init(document.getElementById('radar-container'));
+
+  var option = {"tooltip":{"trigger":"item"},"legend":{"data":["内科药房"],"bottom":10,"type":"scroll"},"radar":{"indicator":[{"name":"节奏稳定性","max":100},{"name":"工作强度","max":100},{"name":"STAT比例","max":100},{"name":"峰值集中度","max":100},{"name":"夜班活跃度","max":100}],"shape":"polygon","splitNumber":5,"axisName":{"color":"#333","fontSize":11},"splitLine":{"lineStyle":{"color":"#ddd"}},"splitArea":{"show":true,"areaStyle":{"color":["#f8f8f8","#f0f0f0","#e8e8e8","#e0e0e0","#d8d8d8"]}}},"series":[{"type":"radar","data":[{"name":"内科药房","value":[0,0,2903.225806451613,38.70967741935484,10.75268817204301]}],"emphasis":{"lineStyle":{"width":4}},"lineStyle":{"width":2},"areaStyle":{"opacity":0.2}}],"title":{"text":"科室节奏指纹雷达图","left":"center","top":10,"textStyle":{"fontSize":16,"fontWeight":"normal","color":"#333"}}};
+
+  chart.setOption(option);
+
+  // 点击图例高亮对应科室
+  chart.on('legendselectchanged', function(params) {
+    var selected = params.selected;
+    var option = chart.getOption();
+    // 可根据需要添加高亮逻辑
+  });
+
+  window.addEventListener('resize', function() {
+    chart.resize();
+  });
+})();
+</script>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">📈 发药节奏变点时间线</h2>
+      <div class="chart-container">
+        <!-- ECharts 时间线容器 -->
+<div id="timeline-container" style="width: 100%; height: 400px; margin: 20px 0;"></div>
+
+<!-- ECharts 库 -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+<!-- 时间线渲染脚本 -->
+<script>
+(function() {
+  var chart = echarts.init(document.getElementById('timeline-container'));
+
+  var option = {"tooltip":{"trigger":"axis"},"legend":{"data":["发药频率","变点"],"bottom":10},"grid":{"left":"60","right":"40","top":"60","bottom":"80"},"xAxis":{"type":"category","data":["2026-03-23 00:00","2026-03-23 02:00","2026-03-23 04:00","2026-03-23 08:00","2026-03-23 14:00","2026-03-24 00:00","2026-03-24 02:00","2026-03-24 06:00","2026-03-24 08:00","2026-03-24 14:00","2026-03-25 00:00","2026-03-26 00:00","2026-03-26 02:00","2026-03-26 06:00","2026-03-26 08:00","2026-03-26 14:00","2026-03-26 18:00","2026-03-26 21:00","2026-03-27 02:00","2026-03-27 06:00","2026-03-28 00:00","2026-03-28 02:00","2026-03-29 00:00","2026-03-29 01:00","2026-03-30 00:00","2026-03-30 02:00","2026-03-30 04:00","2026-03-30 08:00","2026-03-30 14:00","2026-03-31 00:00","2026-03-31 02:00","2026-03-31 06:00","2026-03-31 08:00","2026-03-31 14:00","2026-04-01 00:00","2026-04-01 02:00","2026-04-01 06:00","2026-04-01 08:00","2026-04-01 14:00","2026-04-02 00:00","2026-04-02 02:00","2026-04-02 06:00","2026-04-02 08:00","2026-04-03 01:00","2026-04-03 03:00","2026-04-03 07:00","2026-04-03 10:00","2026-04-04 00:00"],"axisLabel":{"interval":4,"rotate":45,"fontSize":9},"name":"时间","nameLocation":"middle","nameGap":40},"yAxis":{"type":"value","name":"发药次数","axisLabel":{"fontSize":10}},"dataZoom":[{"type":"slider","show":true,"xAxisIndex":0,"start":0,"end":100,"bottom":"40"},{"type":"inside","xAxisIndex":0,"start":0,"end":100}],"series":[{"name":"发药频率","type":"line","data":[2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,5,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"smooth":true,"lineStyle":{"width":2,"color":"#5470c6"},"areaStyle":{"color":{"type":"linear","x":0,"y":0,"x2":0,"y2":1,"colorStops":[{"offset":0,"color":"rgba(84, 112, 198, 0.5)"},{"offset":1,"color":"rgba(84, 112, 198, 0.1)"}]}},"symbol":"circle","symbolSize":4},{"name":"变点","type":"scatter","data":[{"value":[11,1],"itemStyle":{"color":"#ff7f00"}},{"value":[20,1],"itemStyle":{"color":"#00ff00"}},{"value":[23,5],"itemStyle":{"color":"#ff7f00"}},{"value":[26,1],"itemStyle":{"color":"#ff7f00"}},{"value":[47,1],"itemStyle":{"color":"#ff7f00"}}],"symbolSize":16,"label":{"show":true,"position":"top","fontSize":10}}],"title":{"text":"发药节奏变点时间线","left":"center","top":10,"textStyle":{"fontSize":16,"fontWeight":"normal","color":"#333"}}};
+
+  chart.setOption(option);
+
+  // 点击变点显示详情
+  chart.on('click', function(params) {
+    if (params.seriesName === '变点') {
+      console.log('变点详情:', params.data);
+    }
+  });
+
+  window.addEventListener('resize', function() {
+    chart.resize();
+  });
+})();
+</script>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">🥧 STAT vs ROUTINE 比例分布</h2>
+      <div class="chart-container">
+        <!-- ECharts 饼图容器 -->
+<div id="pie-container" style="width: 100%; height: 400px; margin: 20px 0;"></div>
+
+<!-- ECharts 库 -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+
+<!-- 饼图渲染脚本 -->
+<script>
+(function() {
+  var chart = echarts.init(document.getElementById('pie-container'));
+
+  var option = {"tooltip":{"trigger":"item","formatter":"{b}: {c} 次 ({d}%)"},"legend":{"orient":"vertical","right":"10%","top":"center","type":"scroll"},"series":[{"name":"STAT比例","type":"pie","radius":["40%","70%"],"center":["35%","50%"],"avoidLabelOverlap":true,"itemStyle":{"borderRadius":6,"borderColor":"#fff","borderWidth":2},"label":{"show":true,"formatter":"{b}\n{c}次","fontSize":10},"emphasis":{"label":{"show":true,"fontSize":12,"fontWeight":"bold"},"itemStyle":{"shadowBlur":10,"shadowOffsetX":0,"shadowColor":"rgba(0, 0, 0, 0.5)"}},"data":[{"name":"day班 STAT 39.1%","value":18},{"name":"afternoon班 STAT 0.0%","value":0},{"name":"night班 STAT 0.0%","value":0}]}],"title":{"text":"STAT vs ROUTINE 比例分布","left":"center","top":10,"textStyle":{"fontSize":16,"fontWeight":"normal","color":"#333"}}};
+
+  chart.setOption(option);
+
+  window.addEventListener('resize', function() {
+    chart.resize();
+  });
+})();
+</script>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">⚠️ 变点告警列表</h2>
+      <div class="alert-list">
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/24 06:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/25 06:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/26 08:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item recovery">
+        <span class="alert-time">03/28 08:15</span>
+        <span class="alert-type recovery">恢复常态</span>
+        <span class="alert-desc">恢复常态：发药节奏恢复到正常水平</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/29 09:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/30 07:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/30 12:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/30 21:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">03/31 06:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">04/01 06:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">04/02 06:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">04/03 08:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    
+      <div class="alert-item gradual_drift">
+        <span class="alert-time">04/04 08:15</span>
+        <span class="alert-type gradual_drift">渐变漂移</span>
+        <span class="alert-desc">渐变漂移：发药节奏逐渐变化</span>
+      </div>
+    </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title">📋 发药记录明细</h2>
+      <div class="table-wrapper">
+        
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>患者ID</th>
+          <th>药品名称</th>
+          <th>数量</th>
+          <th>发药时间</th>
+          <th>科室</th>
+          <th>药师ID</th>
+          <th>医嘱类型</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+      <tr>
+        <td>P001</td>
+        <td>阿莫西林胶囊</td>
+        <td>2</td>
+        <td>03/23 08:15</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P002</td>
+        <td>布洛芬片</td>
+        <td>1</td>
+        <td>03/23 08:30</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P006</td>
+        <td>氨茶碱片</td>
+        <td>2</td>
+        <td>03/23 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P010</td>
+        <td>二甲双胍片</td>
+        <td>1</td>
+        <td>03/23 12:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P014</td>
+        <td>复方氨酚烷胺片</td>
+        <td>2</td>
+        <td>03/23 16:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P018</td>
+        <td>维生素B6片</td>
+        <td>1</td>
+        <td>03/23 22:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P019</td>
+        <td>盐酸二甲双胍肠溶片</td>
+        <td>2</td>
+        <td>03/24 08:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P023</td>
+        <td>板蓝根颗粒</td>
+        <td>2</td>
+        <td>03/24 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P027</td>
+        <td>泮托拉唑钠肠溶片</td>
+        <td>1</td>
+        <td>03/24 14:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P031</td>
+        <td>硝苯地平缓释片</td>
+        <td>2</td>
+        <td>03/24 16:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P035</td>
+        <td>格列齐特缓释片</td>
+        <td>1</td>
+        <td>03/24 22:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P036</td>
+        <td>头孢氨苄胶囊</td>
+        <td>2</td>
+        <td>03/25 08:15</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P055</td>
+        <td>复方嗜酸乳杆菌片</td>
+        <td>1</td>
+        <td>03/26 08:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P059</td>
+        <td>缬沙坦胶囊</td>
+        <td>2</td>
+        <td>03/26 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P063</td>
+        <td>法莫替丁片</td>
+        <td>1</td>
+        <td>03/26 14:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P067</td>
+        <td>厄贝沙坦片</td>
+        <td>2</td>
+        <td>03/26 16:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P071</td>
+        <td>坎地沙坦酯片</td>
+        <td>1</td>
+        <td>03/26 22:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P072</td>
+        <td>头孢克洛缓释片</td>
+        <td>2</td>
+        <td>03/27 02:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P077</td>
+        <td>头孢丙烯干混悬剂</td>
+        <td>2</td>
+        <td>03/27 05:20</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P081</td>
+        <td>美金刚片</td>
+        <td>2</td>
+        <td>03/27 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P085</td>
+        <td>普伐他汀钠片</td>
+        <td>2</td>
+        <td>03/27 14:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P089</td>
+        <td>辛伐他汀片</td>
+        <td>2</td>
+        <td>03/28 08:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P093</td>
+        <td>氯沙坦钾片</td>
+        <td>2</td>
+        <td>03/28 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P097</td>
+        <td>瑞舒伐他汀钙片</td>
+        <td>2</td>
+        <td>03/29 08:15</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P098</td>
+        <td>替米沙坦片</td>
+        <td>1</td>
+        <td>03/29 08:20</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P099</td>
+        <td>贝那普利片</td>
+        <td>2</td>
+        <td>03/29 08:25</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P100</td>
+        <td>美托洛尔片</td>
+        <td>1</td>
+        <td>03/29 08:30</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P101</td>
+        <td>培哚普利片</td>
+        <td>2</td>
+        <td>03/29 08:35</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P102</td>
+        <td>比索洛尔片</td>
+        <td>1</td>
+        <td>03/29 08:40</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P103</td>
+        <td>卡维地洛片</td>
+        <td>2</td>
+        <td>03/29 08:45</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P104</td>
+        <td>阿替洛尔片</td>
+        <td>1</td>
+        <td>03/29 08:50</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P105</td>
+        <td>奈必洛尔片</td>
+        <td>2</td>
+        <td>03/29 08:55</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P106</td>
+        <td>替米沙坦氢氯噻嗪片</td>
+        <td>1</td>
+        <td>03/29 09:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P107</td>
+        <td>厄贝沙坦氢氯噻嗪片</td>
+        <td>2</td>
+        <td>03/29 09:05</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P108</td>
+        <td>缬沙坦氢氯噻嗪片</td>
+        <td>1</td>
+        <td>03/29 09:10</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P109</td>
+        <td>坎地沙坦氢氯噻嗪片</td>
+        <td>2</td>
+        <td>03/29 09:15</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P110</td>
+        <td>奥美沙坦酯片</td>
+        <td>1</td>
+        <td>03/29 09:20</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P114</td>
+        <td>阿莫西林胶囊</td>
+        <td>2</td>
+        <td>03/30 08:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P115</td>
+        <td>布洛芬片</td>
+        <td>1</td>
+        <td>03/30 08:30</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P119</td>
+        <td>氨茶碱片</td>
+        <td>2</td>
+        <td>03/30 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P123</td>
+        <td>二甲双胍片</td>
+        <td>1</td>
+        <td>03/30 12:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P127</td>
+        <td>复方氨酚烷胺片</td>
+        <td>2</td>
+        <td>03/30 16:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P131</td>
+        <td>维生素B6片</td>
+        <td>1</td>
+        <td>03/30 22:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P132</td>
+        <td>盐酸二甲双胍肠溶片</td>
+        <td>2</td>
+        <td>03/31 08:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P136</td>
+        <td>板蓝根颗粒</td>
+        <td>2</td>
+        <td>03/31 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P140</td>
+        <td>泮托拉唑钠肠溶片</td>
+        <td>1</td>
+        <td>03/31 14:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P144</td>
+        <td>硝苯地平缓释片</td>
+        <td>2</td>
+        <td>03/31 16:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P148</td>
+        <td>格列齐特缓释片</td>
+        <td>1</td>
+        <td>03/31 22:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P149</td>
+        <td>头孢氨苄胶囊</td>
+        <td>2</td>
+        <td>04/01 08:15</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P153</td>
+        <td>连花清瘟胶囊</td>
+        <td>1</td>
+        <td>04/01 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P157</td>
+        <td>法莫替丁片</td>
+        <td>1</td>
+        <td>04/01 14:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P161</td>
+        <td>厄贝沙坦片</td>
+        <td>2</td>
+        <td>04/01 16:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P165</td>
+        <td>坎地沙坦酯片</td>
+        <td>1</td>
+        <td>04/01 22:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P166</td>
+        <td>头孢克洛缓释片</td>
+        <td>2</td>
+        <td>04/02 08:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P170</td>
+        <td>匹多莫德口服溶液</td>
+        <td>1</td>
+        <td>04/02 10:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P174</td>
+        <td>艾司唑仑片</td>
+        <td>1</td>
+        <td>04/02 14:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P178</td>
+        <td>双歧杆菌三联活菌胶囊</td>
+        <td>1</td>
+        <td>04/02 16:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P182</td>
+        <td>小儿复方氨酚烷胺颗粒</td>
+        <td>2</td>
+        <td>04/03 09:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P186</td>
+        <td>布拉氏酵母菌散</td>
+        <td>1</td>
+        <td>04/03 11:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P190</td>
+        <td>阿莫西林颗粒</td>
+        <td>3</td>
+        <td>04/03 15:00</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat STAT">立即执行</span></td>
+      </tr>
+    
+      <tr>
+        <td>P194</td>
+        <td>维生素C片</td>
+        <td>1</td>
+        <td>04/03 18:00</td>
+        <td>内科药房</td>
+        <td>PH005</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      <tr>
+        <td>P198</td>
+        <td>罗红霉素分散片</td>
+        <td>1</td>
+        <td>04/04 08:30</td>
+        <td>内科药房</td>
+        <td>PH001</td>
+        <td><span class="order-stat ROUTINE">常规</span></td>
+      </tr>
+    
+      </tbody>
+    </table>
+    
+  
+      </div>
+    </div>
+
+    <div class="footer">
+      <p>本报告由药房发药节奏心电图检测器自动生成</p>
+      <p>仅供内部参考，不作为医疗决策依据</p>
+    </div>
+  </div>
+
+  <script>
+    // 科室筛选功能
+    function filterByDepartment(dept) {
+      // 获取所有热力图的系列数据
+      const chart = echarts.getInstanceByDom(document.getElementById('heatmap-container'));
+      if (chart && dept) {
+        const option = chart.getOption();
+        // 根据选择的科室过滤数据（暂时只做提示）
+        console.log('筛选科室:', dept);
+      }
+    }
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('报告加载完成');
+    });
+  </script>
+</body>
+</html>
